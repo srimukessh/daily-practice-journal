@@ -367,6 +367,11 @@ function renderItem(item, entry) {
     const ta = wrap.querySelector("textarea");
     ta.value = entry.notes[item.id] || "";
     ta.addEventListener("input", (e) => setNote(item.id, e.target.value, /*silent*/ true));
+    ta.addEventListener("blur", () => {           // refresh the x/8 count + done state once you click out
+      const e2 = loadEntry(currentDs);
+      renderProgress(e2);
+      el.classList.toggle("done", itemDone(item, e2));
+    });
     el.appendChild(wrap);
     attachFieldMic(ta);
   }
