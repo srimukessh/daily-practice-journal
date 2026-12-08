@@ -28,8 +28,8 @@ const SECTIONS = [
         logPh: "What happened, what you felt / wanted — and if you paused, what you did instead",
         aiHint: "each charged moment — a 3/10 they caught (irritation/fear/defensiveness/anger) and/or a pause where they resisted an urge to act (defend, correct, reply, retaliate, fix)",
         hint: "Notice the charged moments — irritation, fear, defensiveness, anger (your 3/10s) — body first: “What am I feeling? What am I wanting?” And if you caught the urge to defend, correct, reply, retaliate or fix and didn’t act, note that pause too. Add each one through the day." },
-      { id: "checkins", label: "Self check-ins", counter: true, counterMin: 3,
-        hint: "A quick pause to notice how you're doing right now — body, mood, what you're wanting. No writing needed; just tap each time you check in. 3 or more in a day counts toward your day." },
+      { id: "checkins", label: "Self check-ins", counter: true, counterMin: 2,
+        hint: "A quick pause to notice how you're doing right now — body, mood, what you're wanting. No writing needed; just tap each time you check in. 2 or more in a day counts toward your day." },
     ],
   },
   {
@@ -66,9 +66,9 @@ const SECTIONS = [
 const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
 // items that can count toward the day (journal counts once it has text)
 const COUNTED_ITEMS = ALL_ITEMS;
-// the day maxes at 8/8 even though there are 9 possible items — any 8 of them fills it
-// (so journal is a swap-in: skip one practice item, journal instead, still a full day)
-const TOTAL_ITEMS = 8;
+// the day maxes at 6/6 even though there are 10 possible items — any 6 of them fills it
+// (plenty of swap-ins: a full day doesn't need every item, just a solid 6)
+const TOTAL_ITEMS = 6;
 
 // Rotating daily prompts — a bank per field; the day advances one slot so the question
 // feels fresh without AI or randomness. Loops every 7 days. Shown above the box (never truncated).
@@ -371,7 +371,7 @@ function renderItem(item, entry) {
     const ta = wrap.querySelector("textarea");
     ta.value = entry.notes[item.id] || "";
     ta.addEventListener("input", (e) => setNote(item.id, e.target.value, /*silent*/ true));
-    ta.addEventListener("blur", () => {           // refresh the x/8 count + done state once you click out
+    ta.addEventListener("blur", () => {           // refresh the day count + done state once you click out
       const e2 = loadEntry(currentDs);
       renderProgress(e2);
       el.classList.toggle("done", itemDone(item, e2));
