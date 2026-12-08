@@ -28,6 +28,8 @@ const SECTIONS = [
         logPh: "What happened, what you felt / wanted — and if you paused, what you did instead",
         aiHint: "each charged moment — a 3/10 they caught (irritation/fear/defensiveness/anger) and/or a pause where they resisted an urge to act (defend, correct, reply, retaliate, fix)",
         hint: "Notice the charged moments — irritation, fear, defensiveness, anger (your 3/10s) — body first: “What am I feeling? What am I wanting?” And if you caught the urge to defend, correct, reply, retaliate or fix and didn’t act, note that pause too. Add each one through the day." },
+      { id: "checkins", label: "Self check-ins", counter: true, counterMin: 3,
+        hint: "A quick pause to notice how you're doing right now — body, mood, what you're wanting. No writing needed; just tap each time you check in. 3 or more in a day counts toward your day." },
     ],
   },
   {
@@ -158,6 +160,8 @@ function clearDirty(ds) {
 // ===== Completion / streak math =====
 function itemDone(item, entry) {
   if (item.freeText) return !!((entry.notes[item.id] || "").trim());
+  // tap-counter (e.g. self check-ins): counts toward the day only once you've hit the min
+  if (item.counter) return (entry.logs[item.id] || []).length >= (item.counterMin || 1);
   if (item.triple) return (entry.triples[item.id] || []).length > 0;
   if (item.log) return (entry.logs[item.id] || []).length > 0;
   if (item.group) return item.group.every((g) => entry.checks[g.id]);
@@ -228,7 +232,7 @@ function renderItem(item, entry) {
   const head = document.createElement("div");
   head.className = "item-head";
 
-  if (!item.group && !item.log && !item.triple && !item.freeText) {
+  if (!item.group && !item.log && !item.triple && !item.freeText && !item.counter) {
     const box = document.createElement("button");
     box.className = "check" + (entry.checks[item.id] ? " on" : "");
     box.innerHTML = CHECK_SVG;
@@ -376,6 +380,27 @@ function renderItem(item, entry) {
     attachFieldMic(ta);
   }
 
+  // tap-counter (self check-ins): a big +1 button, a live count, and an undo
+  if (item.counter) {
+    const n = (entry.logs[item.id] || []).length;
+    const min = item.counterMin || 1;
+    const wrap = document.createElement("div");
+    wrap.className = "counter";
+    wrap.innerHTML =
+      `<button class="counter-add">+ I checked in</button>` +
+      `<span class="counter-count"></span>` +
+      (n ? `<button class="counter-undo" aria-label="undo last check-in">↶</button>` : "");
+    const countEl = wrap.querySelector(".counter-count");
+    countEl.textContent = n === 0
+      ? `${min} to count toward your day`
+      : (n >= min ? `${n} today ✓` : `${n} so far · ${min - n} more to count`);
+    if (n >= min) countEl.classList.add("hit");
+    wrap.querySelector(".counter-add").onclick = () => addCheckin(item.id);
+    const undo = wrap.querySelector(".counter-undo");
+    if (undo) undo.onclick = () => removeCheckin(item.id);
+    el.appendChild(wrap);
+  }
+
   // triples (evening review): a list of {regret, remedy, resolve}, add as many as you like
   if (item.triple) {
     const list = entry.triples[item.id] || [];
@@ -521,6 +546,15 @@ function setNote(id, val, silent) {
 function setMin(id, val) {
   mutate((e) => { if (val === "" || val == null) delete e.mins[id]; else e.mins[id] = String(val); });
 }
+// Add a finished session's minutes to the day's running total for that item,
+// so multiple sessions in one day stack (5 min + 30 min = 35), not overwrite.
+// Keeps at most one decimal place (e.g. 7.5 + 7.5 = 15).
+function addMinutes(e, id, delta) {
+  const d = Number(delta);
+  if (!d || d <= 0) return;
+  const cur = parseFloat(e.mins[id]) || 0;
+  e.mins[id] = String(Math.round((cur + d) * 10) / 10);
+}
 function toggleMulti(id, val) {
   mutate((e) => {
     const set = new Set(e.notes[id] || []);
@@ -541,6 +575,15 @@ function removeLog(id, idx) {
 }
 function editLog(id, idx, text) {
   mutate((e) => { if (e.logs[id] && e.logs[id][idx]) e.logs[id][idx].text = text; });
+}
+// self check-ins: each tap is a timestamped entry in logs[id]; count = how many today
+function addCheckin(id) {
+  mutate((e) => { (e.logs[id] = e.logs[id] || []).push({ t: nowIso() }); });
+  renderChecklist();
+}
+function removeCheckin(id) {
+  mutate((e) => { if (e.logs[id]) e.logs[id].pop(); });
+  renderChecklist();
 }
 function autoGrow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
 // evening-review triples (regret → remedy → resolve), add/edit/remove
@@ -854,7 +897,7 @@ const SPEAKING_SCRIPT = [
 function buildAiSpec() {
   const props = {}, guide = [];
   for (const it of ALL_ITEMS) {
-    if (it.freeText) continue; // journal is free writing — AI never routes into it
+    if (it.freeText || it.counter) continue; // journal + tap-counter aren't AI-routed (you tap check-ins yourself)
     if (!it.group && !it.log && !it.triple) {
       props[it.id] = { type: ["boolean", "null"] };
       guide.push(`${it.id} (boolean): did they do “${it.label}”? null if not mentioned.`);
@@ -1345,6 +1388,7 @@ function buildDigest(days) {
       if (it.select && e.notes[it.select.id]) parts.push(`${it.select.label}: ${e.notes[it.select.id]}`);
       if (it.multiselect && (e.notes[it.multiselect.id] || []).length) parts.push(`${it.multiselect.label}: ${e.notes[it.multiselect.id].join(", ")}`);
       if (it.log && (e.logs[it.id] || []).length) parts.push(`${it.label}: ${e.logs[it.id].map((x) => x.text).join(" | ")}`);
+      if (it.counter && (e.logs[it.id] || []).length) parts.push(`${it.label}: ${e.logs[it.id].length}`);
       if (it.notes) for (const n of it.notes) { const v = (e.notes[n.id] || "").trim(); if (v) parts.push(`${n.label}: ${v}`); }
       if (it.triple) for (const tr of (e.triples[it.id] || [])) {
         const bits = it.fields.map((f) => (tr[f.id] || "").trim() ? `${f.label}: ${tr[f.id].trim()}` : "").filter(Boolean);
@@ -1489,7 +1533,7 @@ function openRoutineView(item) {
       const e = loadEntry(currentDs);
       e.checks[item.id] = true;
       const total = Math.round(rt.steps.reduce((a, s) => a + stepSecs(s), 0) / 60);
-      if (total && !e.mins[item.id]) e.mins[item.id] = String(total); // log minutes spent
+      addMinutes(e, item.id, total); // stack onto any earlier session today
       e.updated_at = nowIso(); storeEntry(currentDs, e); markDirty(currentDs); schedulePush();
       toast("Meditation complete ✓");
     }
@@ -1627,7 +1671,7 @@ function openTrackPlayer(item, track) {
     const e = loadEntry(currentDs);
     e.checks[item.id] = true;
     const m = Math.round((audio.duration || 0) / 60);
-    if (m && !e.mins[item.id]) e.mins[item.id] = String(m);
+    addMinutes(e, item.id, m); // stack onto any earlier session today
     e.updated_at = nowIso(); storeEntry(currentDs, e); markDirty(currentDs); schedulePush();
     ov.querySelector("#breath-label").textContent = "Done 🙏"; timerEl.textContent = "";
     toast("Meditation complete ✓");
@@ -1736,7 +1780,7 @@ function openMeditationPlayer(item, minutes, bg) {
     say("bell");
     const e = loadEntry(currentDs);
     e.checks[item.id] = true;
-    if (!e.mins[item.id]) e.mins[item.id] = String(minutes);
+    addMinutes(e, item.id, minutes); // stack onto any earlier session today
     e.updated_at = nowIso(); storeEntry(currentDs, e); markDirty(currentDs); schedulePush();
     labelEl.textContent = "Done 🙏"; countEl.textContent = ""; timerEl.textContent = "0:00";
     toast("Meditation complete ✓");

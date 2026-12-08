@@ -275,6 +275,20 @@ button { font-family: inherit; cursor: pointer; }
   font-weight: 600; font-size: .9rem;
 }
 
+/* tap-counter (self check-ins) */
+.counter { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.counter-add {
+  border: 0; background: var(--indigo-soft); color: var(--indigo);
+  font-weight: 700; padding: 11px 18px; border-radius: 11px; font-size: .92rem;
+}
+.counter-add:active { transform: scale(.97); }
+.counter-count { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.counter-count.hit { color: var(--good); font-weight: 600; }
+.counter-undo {
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  border-radius: 10px; padding: 6px 12px; font-size: .95rem; line-height: 1;
+}
+
 /* guided analytical-meditation routine */
 .routine-row { display: flex; gap: 8px; margin-top: 12px; }
 .routine-btn {
